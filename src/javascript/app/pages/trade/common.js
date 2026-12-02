@@ -2,6 +2,7 @@ const { localize }               = require('@deriv-com/translations');
 const Defaults                   = require('./defaults');
 const Symbols                    = require('./symbols');
 const Tick                       = require('./tick');
+const ChartSecurity              = require('./charts/chart_security');
 const marketsElement             = require('./markets.jsx');
 const GuideElement               = require('./guide.jsx');
 const PurchaseElement            = require('./purchase/purchase.jsx');
@@ -468,6 +469,7 @@ const commonTrading = (() => {
     const requireHighstock = callback => (
         require.ensure([], (require) => {
             const Highstock = require('highstock-release');
+            ChartSecurity.hardenHighcharts(Highstock);
             return callback(Highstock);
         }, 'highstock')
     );

@@ -1,5 +1,6 @@
 const moment           = require('moment');
 const { localize }     = require('@deriv-com/translations');
+const ChartSecurity    = require('./chart_security');
 const getAllSymbols    = require('../symbols').getAllSymbols;
 const getElementById   = require('../../../../_common/common_functions').getElementById;
 const getLanguage      = require('../../../../_common/language').get;
@@ -46,7 +47,10 @@ const WebtraderChart = (() => {
         if (!is_initialized) {
             require.ensure(['highstock-release'], () => {
                 require.ensure([], (require) => {
+                    const Highcharts = require('highstock-release');
+                    ChartSecurity.hardenHighcharts(Highcharts);
                     WebtraderCharts = require('@deriv-com/webtrader-charts');
+                    ChartSecurity.guardIndicators(Highcharts);
                     WebtraderCharts.init({
                         server: Config.getChartSocketURL(),
                         appId : Config.getAppId(),
@@ -90,6 +94,8 @@ const WebtraderChart = (() => {
     };
 
     const addChart = () => {
+        ChartSecurity.removeInvalidTemplates();
+
         const $underlying      = $('#underlying');
         const $underlying_code = $underlying.val();
         const $underlying_name = getAllSymbols()[$underlying_code];
