@@ -100,7 +100,7 @@
     "webpack": "5.105.4",
     "webpack-bundle-analyzer": "4.3.0",
     "webpack-merge": "^5.10.0",
-    "ws": "8.21.0"
+    "ws": "8.23.0"
   },
   "dependencies": {
     "@babel/polyfill": "7.12.1",
@@ -179,7 +179,7 @@
     },
     "micromatch": "4.0.8",
     "js-yaml": "4.3.2",
-    "ws": "8.21.0",
+    "ws": "8.23.0",
     "websocket-driver": "0.8.3",
     "cross-spawn": "7.1.1",
     "terser": "5.51.3"
