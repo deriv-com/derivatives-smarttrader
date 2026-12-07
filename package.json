@@ -153,7 +153,7 @@
     "lodash": "4.18.1",
     "qs": "6.16.1",
     "select2": "4.0.6",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.0",
     "diff": "8.0.3",
     "@xmldom/xmldom": "0.8.15",
     "postcss": "^8.5.10",
@@ -170,11 +170,11 @@
     },
     "@deriv-com/translations": {
       "glob": "14.0.6",
-      "minimatch": "11.0.8",
+      "minimatch": "11.0.10",
       "brace-expansion": "5.0.12"
     },
     "babel-plugin-module-resolver": {
-      "minimatch": "11.0.8",
+      "minimatch": "11.0.10",
       "brace-expansion": "5.0.12"
     },
     "micromatch": "4.0.8",
