@@ -80,7 +80,7 @@
     "grunt-stylelint": "0.19.0",
     "grunt-webpack": "6.0.0",
     "husky": "^9.1.7",
-    "jsdom": "^26.1.0",
+    "jsdom": "27.1.0",
     "jsdom-global": "^3.0.2",
     "load-grunt-config": "^4.0.1",
     "load-grunt-tasks": "3.5.2",
@@ -100,7 +100,7 @@
     "webpack": "5.105.4",
     "webpack-bundle-analyzer": "4.3.0",
     "webpack-merge": "^5.10.0",
-    "ws": "8.21.0"
+    "ws": "8.23.0"
   },
   "dependencies": {
     "@babel/polyfill": "7.12.1",
@@ -122,7 +122,7 @@
     "davidshimjs-qrcodejs": "0.0.2",
     "event-source-polyfill": "0.0.9",
     "highstock-release": "5.0.14",
-    "html-react-parser": "^5.1.10",
+    "html-react-parser": "6.0.0",
     "jquery": "3.5.1",
     "jquery.scrollto": "2.1.2",
     "js-cookie": "3.0.7",
@@ -179,8 +179,9 @@
     },
     "micromatch": "4.0.8",
     "js-yaml": "4.3.2",
-    "ws": "8.21.0",
-    "websocket-driver": "0.8.1",
+    "domutils": "4.1.0",
+    "ws": "8.23.0",
+    "websocket-driver": "0.8.3",
     "cross-spawn": "7.1.1",
     "terser": "5.51.3"
   },
