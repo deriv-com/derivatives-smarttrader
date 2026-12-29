@@ -39,23 +39,87 @@ const ChartSecurity = (() => {
             && Indicator.prototype instanceof IndicatorBase;
     };
 
-    const isValidIndicatorOptions = options => isPlainObject(options) && !containsMarkup(options);
+    // JSON.parse keeps these as own keys, and Highcharts.merge would copy their contents onto shared
+    // prototypes, so no part of a template may contain them.
+    const RESERVED_KEYS = ['__proto__', 'constructor', 'prototype'];
+
+    const hasReservedKey = value => !!value && typeof value === 'object'
+        && Object.keys(value).some(key => RESERVED_KEYS.includes(key) || hasReservedKey(value[key]));
+
+    const matches = regex => value => typeof value === 'string' && regex.test(value);
+
+    // Sliders and text inputs can store numbers as strings.
+    const isNumeric   = value => Number.isFinite(value) || matches(/^-?(\d+\.?\d*|\.\d+)$/)(value);
+    const isColour    = matches(/^(#[0-9a-f]{3,8}|[a-z]+|rgba?\([\d\s.,]+\))$/i);
+    const isDashStyle = matches(/^(Solid|(Short|Long)?(Dash|Dot|DashDot|DashDotDot))$/);
+    const isSymbol    = matches(/^[\w.-]+$/);
+
+    // Every key must be listed in checks, and its value must pass.
+    const hasOnly = (object, checks) => isPlainObject(object)
+        && Object.keys(object).every(key =>
+            Object.prototype.hasOwnProperty.call(checks, key) && checks[key](object[key]));
+
+    const isListOf = checks => value => Array.isArray(value) && value.every(item => hasOnly(item, checks));
+
+    const isLevels = isListOf({
+        color    : isColour,
+        dashStyle: isDashStyle,
+        dashUrl  : matches(/^url\((data:image\/[^()<>]+|undefined)\)$/),
+        label    : label => hasOnly(label, { text: isNumeric }),
+        value    : isNumeric,
+        width    : isNumeric,
+    });
+
+    const isPlotBands = isListOf({ color: isColour, from: isNumeric, to: isNumeric });
+
+    // The option names used in the library's indicators-config.js, and the values its settings can produce.
+    const INDICATOR_OPTION_CHECKS = [
+        [/^levels$/, isLevels],
+        [/^plotBands$/, isPlotBands],
+        [/^cdlIndicatorCode$/, matches(/^cdl\w+$/i)],
+        [/^onSeriesID$/, isSymbol],
+        [/^dashStyle$/, isDashStyle],
+        [/^(ma|\w+Ma)Type$/, matches(/^[A-Z0-9]{2,6}$/)],
+        [/^(stroke|\w+Stroke|\w+Color)$/, isColour],
+        [/^(period|\w+Period|strokeWidth|width|appliedTo|devUp|devDn|acceleration|maximum|vFactor|fastLimit|slowLimit|offset|sigma|multiplier|numberOfBars)$/, isNumeric],
+    ];
+
+    const isValidIndicatorOptions = options => isPlainObject(options)
+        && Object.keys(options).every(key =>
+            INDICATOR_OPTION_CHECKS.some(([name, isValid]) => name.test(key) && isValid(options[key])));
 
     const isValidIndicator = indicator => isPlainObject(indicator)
         && isKnownIndicator(indicator.id)
-        && isValidIndicatorOptions(indicator.options)
-        && !containsMarkup(indicator);
+        && isValidIndicatorOptions(indicator.options);
 
-    const isValidOverlay = overlay => isPlainObject(overlay)
-        && typeof overlay.symbol === 'string' && /^[\w.-]+$/.test(overlay.symbol)
-        && typeof overlay.displaySymbol === 'string' && !containsMarkup(overlay.displaySymbol);
+    const isValidOverlay = overlay => hasOnly(overlay, {
+        symbol       : isSymbol,
+        displaySymbol: value => typeof value === 'string',
+        delay_amount : value => value === null || (Number.isFinite(value) && value >= 0),
+    }) && 'symbol' in overlay && 'displaySymbol' in overlay;
 
+    // Other top-level fields, e.g. instrumentName, are not used when a template is applied.
     const isValidTemplate = template => isPlainObject(template)
+        && !hasReservedKey(template)
+        && !containsMarkup(template)
+        && matches(/^(candlestick|ohlc|line|linedot|dot|dotline|spline|table)$/)(template.type)
+        && matches(/^(1t|[1235]m|10m|15m|30m|[1248]h|1d)$/)(template.timePeriod)
         && Array.isArray(template.indicators)
         && Array.isArray(template.overlays)
         && template.indicators.every(isValidIndicator)
-        && template.overlays.every(isValidOverlay)
-        && !containsMarkup(template);
+        && template.overlays.every(isValidOverlay);
+
+    // The library applies both uploaded and saved templates through this method. On upload it saves the
+    // template and shows a success message right after, so throw to stop it from doing that.
+    const guardTemplates = (chartWindow, onCheck) => {
+        const applyChartOptions = chartWindow.apply_chart_options;
+        chartWindow.apply_chart_options = function (dialog_id, template) {
+            const is_valid = isValidTemplate(template);
+            onCheck(is_valid);
+            if (!is_valid) throw new Error('Invalid chart template');
+            return applyChartOptions.call(this, dialog_id, template);
+        };
+    };
 
     const hardenHighcharts = (Highcharts) => {
         const SVGRenderer = Highcharts && Highcharts.SVGRenderer;
@@ -103,6 +167,7 @@ const ChartSecurity = (() => {
     return {
         containsMarkup,
         guardIndicators,
+        guardTemplates,
         hardenHighcharts,
         isValidTemplate,
         removeInvalidTemplates,

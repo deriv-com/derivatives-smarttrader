@@ -85,6 +85,95 @@ describe('ChartSecurity', () => {
             expect(ChartSecurity.isValidTemplate(template)).to.eq(true);
         });
 
+        it('rejects reserved keys at any depth', () => {
+            // Replace a value in the JSON text, since JSON.parse keeps "__proto__" as an own key.
+            const withValue = (target, value) => JSON.parse(JSON.stringify(makeTemplate()).replace(target, value));
+            ['__proto__', 'constructor', 'prototype'].forEach((key) => {
+                const reserved = `{"${key}":{"marker":1}}`;
+                [
+                    ['"#806C3D"', reserved],                              // indicator option
+                    ['{"text":30}', `{"text":30,"${key}":{"marker":1}}`], // level label
+                    ['"line"', reserved],                                 // chart type
+                    ['"1t"', reserved],                                   // time period
+                    ['"random":1', `"random":1,"other":[${reserved}]`],   // unknown field
+                ].forEach(([target, value]) => {
+                    expect(ChartSecurity.isValidTemplate(withValue(target, value)), `${key} in ${target}`).to.eq(false);
+                });
+            });
+        });
+
+        it('rejects unknown indicator options and options of the wrong type', () => {
+            [
+                { other: 1 },
+                { period: {} },
+                { period: 'abc' },
+                { period: null },
+                { stroke: { color: 'red' } },
+                { stroke: 'url(#x)' },
+                { dashStyle: 'Wavy' },
+                { levels: {} },
+                { levels: [{ value: 30, other: 1 }] },
+                { levels: [{ value: 30, label: { text: 'abc' } }] },
+                { levels: [{ value: 30, dashUrl: 'url(https://example.com/x.svg)' }] },
+                { plotBands: [{ color: 'red', from: 1, to: {} }] },
+            ].forEach((options) => {
+                const template = makeTemplate();
+                Object.assign(template.indicators[0].options, options);
+                expect(ChartSecurity.isValidTemplate(template), JSON.stringify(options)).to.eq(false);
+            });
+        });
+
+        it('accepts every kind of value the indicator settings can produce', () => {
+            const template = makeTemplate();
+            Object.assign(template.indicators[0].options, {
+                period         : '14',
+                devUp          : 2.5,
+                offset         : -1,
+                fastMaType     : 'TRIMA',
+                onSeriesID     : 'main-series_1',
+                signalStroke   : 'rgba(178, 191, 217, 0.3)',
+                backgroundColor: 'rgb(11, 88, 162)',
+                dashStyle      : 'LongDashDotDot',
+                plotBands      : [{ color: 'rgba(1,2,3,0.5)', from: '30', to: 70 }],
+                levels         : [{
+                    color    : 'red',
+                    dashStyle: 'ShortDot',
+                    dashUrl  : 'url(data:image/svg+xml;charset=utf8,%3Csvg%3E)',
+                    label    : { text: '-.5' },
+                    value    : '-.5',
+                    width    : '1',
+                }],
+            });
+            expect(ChartSecurity.isValidTemplate(template)).to.eq(true);
+        });
+
+        it('only accepts chart types and time periods the chart supports', () => {
+            const withFields = fields => ChartSecurity.isValidTemplate(Object.assign(makeTemplate(), fields));
+            ['candlestick', 'ohlc', 'line', 'linedot', 'dot', 'dotline', 'spline', 'table'].forEach((type) => {
+                expect(withFields({ type }), type).to.eq(true);
+            });
+            ['1t', '1m', '2m', '3m', '5m', '10m', '15m', '30m', '1h', '2h', '4h', '8h', '1d'].forEach((timePeriod) => {
+                expect(withFields({ timePeriod }), timePeriod).to.eq(true);
+            });
+            [{ type: 'pie' }, { type: undefined }, { timePeriod: '7m' }, { timePeriod: 1 }].forEach((fields) => {
+                expect(withFields(fields), JSON.stringify(fields)).to.eq(false);
+            });
+        });
+
+        it('checks the overlay delay and rejects unknown overlay fields', () => {
+            const withOverlay = fields => {
+                const template = makeTemplate();
+                Object.assign(template.overlays[0], fields);
+                return ChartSecurity.isValidTemplate(template);
+            };
+            [{ delay_amount: 0 }, { delay_amount: 15 }, { delay_amount: null }].forEach((fields) => {
+                expect(withOverlay(fields), JSON.stringify(fields)).to.eq(true);
+            });
+            [{ delay_amount: {} }, { delay_amount: -1 }, { delay_amount: '1' }, { other: 1 }].forEach((fields) => {
+                expect(withOverlay(fields), JSON.stringify(fields)).to.eq(false);
+            });
+        });
+
         it('rejects invalid overlays and malformed templates', () => {
             const template = makeTemplate();
             template.overlays[0].displaySymbol = '<img src=x>';
@@ -104,6 +193,31 @@ describe('ChartSecurity', () => {
             const names = JSON.parse(window.localStorage.getItem('webtrader-charts-templates')).map(t => t.name);
             expect(names).to.deep.eq(['template']);
             window.localStorage.removeItem('webtrader-charts-templates');
+        });
+    });
+
+    describe('.guardTemplates()', () => {
+        const setup = () => {
+            const applied = [];
+            const checks  = [];
+            const chartWindow = { apply_chart_options: (...args) => applied.push(args) };
+            ChartSecurity.guardTemplates(chartWindow, is_valid => checks.push(is_valid));
+            return { applied, chartWindow, checks };
+        };
+
+        it('applies a valid template', () => {
+            const { applied, chartWindow, checks } = setup();
+            const template = makeTemplate();
+            chartWindow.apply_chart_options('dialog', template);
+            expect(applied).to.deep.eq([['dialog', template]]);
+            expect(checks).to.deep.eq([true]);
+        });
+
+        it('reports an invalid template and throws, so that the library does not go on to save it', () => {
+            const { applied, chartWindow, checks } = setup();
+            expect(() => chartWindow.apply_chart_options('dialog', makeTemplate(POC_PERIOD))).to.throw('Invalid chart template');
+            expect(applied).to.deep.eq([]);
+            expect(checks).to.deep.eq([false]);
         });
     });
 
