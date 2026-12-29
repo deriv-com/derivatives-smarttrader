@@ -42,6 +42,10 @@ const WebtraderChart = (() => {
         $('#trade_live_chart').show();
     };
 
+    const showTemplateError = (is_valid) => {
+        $('#chart-error').text(is_valid ? '' : localize('This chart template is not valid.')).toggle(!is_valid);
+    };
+
     const initChart = () => {
         if (!State.get('is_chart_allowed')) return;
         if (!is_initialized) {
@@ -51,6 +55,7 @@ const WebtraderChart = (() => {
                     ChartSecurity.hardenHighcharts(Highcharts);
                     WebtraderCharts = require('@deriv-com/webtrader-charts');
                     ChartSecurity.guardIndicators(Highcharts);
+                    ChartSecurity.guardTemplates(WebtraderCharts.chartWindow, showTemplateError);
                     WebtraderCharts.init({
                         server: Config.getChartSocketURL(),
                         appId : Config.getAppId(),
